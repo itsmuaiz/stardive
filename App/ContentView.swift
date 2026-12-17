@@ -36,6 +36,9 @@ struct ContentView: View {
                 .padding(.horizontal, 20)
             }
 
+            KeyField()
+                .padding(.horizontal, 24)
+
             if !session.problem.isEmpty {
                 Text(session.problem)
                     .font(.footnote)
@@ -67,6 +70,33 @@ struct ContentView: View {
         if session.isStarting { return "Cancel" }
         if session.isStopping { return "Stopping…" }
         return session.isRunning ? "Stop" : "Talk"
+    }
+}
+
+/// Stores the OpenRouter key in the Keychain without needing a computer.
+private struct KeyField: View {
+    @State private var key = ""
+    @State private var stored = SecretStore.get(.openrouter) != nil
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack {
+                SecureField("OpenRouter API key", text: $key)
+                    .textFieldStyle(.roundedBorder)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Save") {
+                    let value = key.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !value.isEmpty else { return }
+                    stored = SecretStore.set(value, for: .openrouter)
+                    if stored { key = "" }
+                }
+                .buttonStyle(.bordered)
+            }
+            Text(stored ? "Key saved" : "No key saved yet")
+                .font(.footnote)
+                .foregroundStyle(stored ? .green : .secondary)
+        }
     }
 }
 
