@@ -1,0 +1,58 @@
+name: Build IPAs
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/build-ipa.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build the runner (unsigned)
+        working-directory: vendor/iCTRL
+        run: make ipa UNSIGNED=1
+
+      - name: Build the Stardive app (unsigned, Debug so the key server is included)
+        run: |
+          xcodegen generate
+          xcodebuild build \
+            -project Stardive.xcodeproj -scheme Stardive -configuration Debug \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            STARDIVE_BUNDLE_PREFIX=com.itsmuaiz
+
+      - name: Package
+        run: |
+          mkdir -p out work/Payload
+          cp -R build/Build/Products/Debug-iphoneos/Stardive.app work/Payload/
+          (cd work && zip -qry ../out/Stardive.ipa Payload)
+
+          cp vendor/iCTRL/release/iCTRLUITests-Runner.ipa out/1-Runner.ipa
+          mv out/Stardive.ipa out/2-Stardive.ipa
+
+          # Fallback runner: nested test bundle gets its own id, for installers that
+          # reject "not part of the main app bundle identifier".
+          mkdir fix && (cd fix && unzip -q ../out/1-Runner.ipa)
+          APP=fix/Payload/iCTRLUITests-Runner.app
+          XCT="$APP/PlugIns/iCTRLUITests.xctest"
+          ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $ID.iCTRLUITests" "$XCT/Info.plist"
+          codesign --force --sign - "$XCT"
+          codesign --force --sign - "$APP"
+          (cd fix && zip -qry ../out/1-Runner-fallback.ipa Payload)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stardive-ipas
+          path: out/*.ipa
