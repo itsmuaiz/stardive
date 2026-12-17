@@ -97,4 +97,21 @@ extension ChatCompletionsActionModel {
             coordinates: .normalized1000
         ))
     }
+
+    /// A free OpenRouter model that accepts screenshots. Free models are rate limited, slower
+    /// and less accurate than the paid presets. Gemma writes tap points on a 0-1000 grid.
+    public static func openRouterFree(
+        apiKey: String, model: String, coordinates: ModelCoordinates? = nil
+    ) -> ChatCompletionsActionModel {
+        var configuration = Configuration(
+            endpoint: openRouter,
+            apiKey: apiKey,
+            model: model,
+            name: model,
+            extraBody: ["max_tokens": 2000],
+            timeout: 30
+        )
+        if let coordinates { configuration.coordinates = coordinates }
+        return ChatCompletionsActionModel(configuration)
+    }
 }
