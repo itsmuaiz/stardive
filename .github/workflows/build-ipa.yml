@@ -40,6 +40,7 @@ jobs:
 
           cp vendor/iCTRL/release/iCTRLUITests-Runner.ipa out/1-Runner.ipa
           mv out/Stardive.ipa out/2-Stardive.ipa
+          cp vendor/iCTRL/release/iCTRL.ipa out/3-iCTRL-helper.ipa
 
           # Fallback runner: nested test bundle gets its own id, for installers that
           # reject "not part of the main app bundle identifier".
